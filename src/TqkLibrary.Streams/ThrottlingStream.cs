@@ -56,7 +56,6 @@ namespace TqkLibrary.Streams
 
         public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken = default)
         {
-            //count = count - offset;
             while (count > 0)
             {
                 int stepCount = Configure.CalcWrite(count);
@@ -66,8 +65,9 @@ namespace TqkLibrary.Streams
 
                     offset += stepCount;
                     count -= stepCount;
+                    if (count == 0) break;
                 }
-                await Task.Delay((int)Math.Min(Configure.DelayStep, 1000), cancellationToken);
+                await Task.Delay(Math.Max(MinThrottleDelayMs, (int)Math.Min(Configure.DelayStep, 1000)), cancellationToken);
             }
         }
         [Obsolete]
