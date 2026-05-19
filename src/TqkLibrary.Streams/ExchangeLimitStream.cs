@@ -64,26 +64,24 @@ namespace TqkLibrary.Streams
         uint _bytesWritedCount = 0;
         public override void Write(byte[] buffer, int offset, int count)
         {
-            int allowed = _CalcWrite(count);
-            _baseStream.Write(buffer, offset, allowed);
-            _UpdateWrite(allowed);
+            _EnsureWriteQuota(count);
+            _baseStream.Write(buffer, offset, count);
+            _UpdateWrite(count);
         }
         public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            int allowed = _CalcWrite(count);
-            await _baseStream.WriteAsync(buffer, offset, allowed, cancellationToken);
-            _UpdateWrite(allowed);
+            _EnsureWriteQuota(count);
+            await _baseStream.WriteAsync(buffer, offset, count, cancellationToken);
+            _UpdateWrite(count);
         }
 
-        int _CalcWrite(int count)//stream should synchronize call
+        void _EnsureWriteQuota(int count)//stream should synchronize call
         {
-            if (MaxBytesWrite != 0 && count > 0)
-            {
-                // _bytesWritedCount is never advanced past MaxBytesWrite, so this subtraction can't underflow.
-                uint diff = MaxBytesWrite - _bytesWritedCount;
-                count = (int)Math.Min(diff, (uint)count);
-            }
-            return count;
+            if (MaxBytesWrite == 0 || count <= 0) return;
+            // _bytesWritedCount is never advanced past MaxBytesWrite, so this subtraction can't underflow.
+            uint remaining = MaxBytesWrite - _bytesWritedCount;
+            if ((uint)count > remaining)
+                throw new InvalidOperationException($"Write quota exceeded: requested {count} bytes but only {remaining} remaining (MaxBytesWrite={MaxBytesWrite}).");
         }
         void _UpdateWrite(int byte_written)//stream should synchronize call
         {
