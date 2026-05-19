@@ -33,6 +33,20 @@ namespace TqkLibrary.Streams
             _UpdateRead(byte_read);
             return byte_read;
         }
+#if NET5_0_OR_GREATER
+        public override int Read(Span<byte> buffer)
+        {
+            int byte_read = _baseStream.Read(buffer.Slice(0, _CalcRead(buffer.Length)));
+            _UpdateRead(byte_read);
+            return byte_read;
+        }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int byte_read = await _baseStream.ReadAsync(buffer.Slice(0, _CalcRead(buffer.Length)), cancellationToken);
+            _UpdateRead(byte_read);
+            return byte_read;
+        }
+#endif
         int _CalcRead(int count)//stream should synchronize call
         {
             if (MaxBytesRead != 0 && count > 0)
@@ -74,6 +88,20 @@ namespace TqkLibrary.Streams
             await _baseStream.WriteAsync(buffer, offset, count, cancellationToken);
             _UpdateWrite(count);
         }
+#if NET5_0_OR_GREATER
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            _EnsureWriteQuota(buffer.Length);
+            _baseStream.Write(buffer);
+            _UpdateWrite(buffer.Length);
+        }
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _EnsureWriteQuota(buffer.Length);
+            await _baseStream.WriteAsync(buffer, cancellationToken);
+            _UpdateWrite(buffer.Length);
+        }
+#endif
 
         void _EnsureWriteQuota(int count)//stream should synchronize call
         {
