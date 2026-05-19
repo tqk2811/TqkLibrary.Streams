@@ -3,6 +3,12 @@ using System.Threading.Channels;
 
 namespace TqkLibrary.Streams
 {
+    /// <summary>
+    /// A single logical stream multiplexed inside a <see cref="MultiStreamHelper{TId}"/>. Reads
+    /// surface bytes received from the matching child on the peer; writes are chunked into packets
+    /// and serialized onto the shared base stream.
+    /// Async-only: the synchronous Read/Write overrides throw <see cref="NotSupportedException"/>.
+    /// </summary>
     public sealed class MultiStreamChildStream<TId> : Stream where TId : unmanaged
     {
         readonly TId _id;
@@ -34,6 +40,7 @@ namespace TqkLibrary.Streams
             });
         }
 
+        /// <summary>The id this child is registered under in its <see cref="MultiStreamHelper{TId}"/>.</summary>
         public TId Id => _id;
 
         // Called by the reader loop to push a packet body to this child. Awaits if the bounded

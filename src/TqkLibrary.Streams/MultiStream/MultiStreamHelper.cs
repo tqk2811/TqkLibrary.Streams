@@ -18,6 +18,13 @@ namespace TqkLibrary.Streams
         readonly Task _readerLoop;
         int _disposed;
 
+        /// <summary>
+        /// Wraps <paramref name="baseStream"/> as a multiplexer and starts the background reader
+        /// loop. Both peers must construct a helper over the bidirectional channel they share for
+        /// frames to be exchanged.
+        /// </summary>
+        /// <param name="baseStream">Bidirectional channel (TCP socket, named pipe, in-memory pipe, ...).</param>
+        /// <param name="options">Tuning parameters; defaults are sensible for small messages.</param>
         public MultiStreamHelper(Stream baseStream, MultiStreamHelperOptions? options = null)
         {
             _baseStream = baseStream ?? throw new ArgumentNullException(nameof(baseStream));
@@ -38,6 +45,12 @@ namespace TqkLibrary.Streams
         /// </summary>
         public Task Completion => _readerLoop;
 
+        /// <summary>
+        /// Registers a new child stream under <paramref name="id"/> and returns it. The remote peer
+        /// must register a child under the same id (in either order) for round-tripping to work.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">An id is already registered.</exception>
+        /// <exception cref="ObjectDisposedException">The helper has been disposed.</exception>
         public MultiStreamChildStream<TId> CreateChildStream(TId id)
         {
             ThrowIfDisposed();
@@ -55,6 +68,11 @@ namespace TqkLibrary.Streams
             return child;
         }
 
+        /// <summary>
+        /// Removes the child for <paramref name="id"/> from the registry without disposing it.
+        /// Prefer disposing the child directly so the FIN frame is sent to the peer.
+        /// </summary>
+        /// <returns>true if a child was removed; false if no child was registered for the id.</returns>
         public bool Unregister(TId id) => _children.TryRemove(id, out _);
 
         void OnChildDisposed(MultiStreamChildStream<TId> child)
