@@ -8,7 +8,8 @@
         public uint DelayStep { get; set; } = 0;
 
         /// <summary>
-        /// Balanced for multi streams read/write. Maximum result for per step calc <see cref="CalcRead"/> and <see cref="CalcWrite"/>"/>
+        /// Balanced for multi streams read/write. Maximum result per step from <see cref="CalcRead"/> and <see cref="CalcWrite"/>.
+        /// Zero means no per-step cap.
         /// </summary>
         public uint Balanced { get; set; } = int.MaxValue;
 
@@ -50,7 +51,7 @@
 
                 // Guard against uint underflow when ReadBytesPerTime is reduced below _readBytes at runtime.
                 uint remaining = _readBytes >= ReadBytesPerTime ? 0 : ReadBytesPerTime - _readBytes;
-                uint balancedLimit = Balanced == 0 ? UInt16.MaxValue : Balanced;
+                uint balancedLimit = Balanced == 0 ? uint.MaxValue : Balanced;
                 count = Math.Min(count, Math.Min(remaining, balancedLimit));
                 _readBytes += count;
 
@@ -102,7 +103,7 @@
 
                 // Guard against uint underflow when WriteBytesPerTime is reduced below _writeBytes at runtime.
                 uint remaining = _writeBytes >= WriteBytesPerTime ? 0 : WriteBytesPerTime - _writeBytes;
-                uint balancedLimit = Balanced == 0 ? UInt16.MaxValue : Balanced;
+                uint balancedLimit = Balanced == 0 ? uint.MaxValue : Balanced;
                 count = Math.Min(count, Math.Min(remaining, balancedLimit));
                 _writeBytes += count;
 
