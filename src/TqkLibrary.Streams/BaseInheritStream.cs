@@ -47,6 +47,14 @@
         //    => _baseStream.EndRead(asyncResult);
         public override int Read(byte[] buffer, int offset, int count)
             => _baseStream.Read(buffer, offset, count);
+#if NET5_0_OR_GREATER
+        // Forward Span overload directly to avoid the default array-allocating fallback.
+        // Derived classes that need to intercept reads must override this overload too.
+        public override int Read(Span<byte> buffer)
+            => _baseStream.Read(buffer);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => _baseStream.ReadAsync(buffer, cancellationToken);
+#endif
 
 
 
@@ -57,5 +65,11 @@
         //    => _baseStream.EndWrite(asyncResult);
         public override void Write(byte[] buffer, int offset, int count)
             => _baseStream.Write(buffer, offset, count);
+#if NET5_0_OR_GREATER
+        public override void Write(ReadOnlySpan<byte> buffer)
+            => _baseStream.Write(buffer);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            => _baseStream.WriteAsync(buffer, cancellationToken);
+#endif
     }
 }
