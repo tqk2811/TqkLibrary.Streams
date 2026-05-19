@@ -18,6 +18,9 @@ namespace TqkLibrary.Streams
 
 
 
+        // Minimum sleep when waiting for quota to refill, so DelayStep=0 (default) doesn't busy-loop the CPU.
+        const int MinThrottleDelayMs = 10;
+
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken = default)
         {
             if (count <= 0) return 0;
@@ -27,7 +30,7 @@ namespace TqkLibrary.Streams
             {
                 calcCount = Configure.CalcRead(count);
                 if (calcCount == 0)
-                    await Task.Delay((int)Math.Min(Configure.DelayStep, 1000), cancellationToken);
+                    await Task.Delay(Math.Max(MinThrottleDelayMs, (int)Math.Min(Configure.DelayStep, 1000)), cancellationToken);
                 else
                     break;
             }
