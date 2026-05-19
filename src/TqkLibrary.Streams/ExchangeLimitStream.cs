@@ -64,23 +64,33 @@ namespace TqkLibrary.Streams
         uint _bytesWritedCount = 0;
         public override void Write(byte[] buffer, int offset, int count)
         {
-            _baseStream.Write(buffer, offset, _CalcAndUpdateWrite(count));
+            int allowed = _CalcWrite(count);
+            _baseStream.Write(buffer, offset, allowed);
+            _UpdateWrite(allowed);
         }
-        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            return _baseStream.WriteAsync(buffer, offset, _CalcAndUpdateWrite(count), cancellationToken);
+            int allowed = _CalcWrite(count);
+            await _baseStream.WriteAsync(buffer, offset, allowed, cancellationToken);
+            _UpdateWrite(allowed);
         }
 
-        int _CalcAndUpdateWrite(int count)//stream should synchronize call
+        int _CalcWrite(int count)//stream should synchronize call
         {
             if (MaxBytesWrite != 0 && count > 0)
             {
+                // _bytesWritedCount is never advanced past MaxBytesWrite, so this subtraction can't underflow.
                 uint diff = MaxBytesWrite - _bytesWritedCount;
                 count = (int)Math.Min(diff, (uint)count);
-                if (count == 0) return count;
-                _bytesWritedCount += (uint)count;
             }
             return count;
+        }
+        void _UpdateWrite(int byte_written)//stream should synchronize call
+        {
+            if (byte_written > 0)
+            {
+                _bytesWritedCount += (uint)byte_written;
+            }
         }
     }
 }
