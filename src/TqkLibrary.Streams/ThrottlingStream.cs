@@ -26,7 +26,8 @@ namespace TqkLibrary.Streams
 
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken = default)
         {
-            if (count <= 0) return 0;
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count == 0) return 0;
 
             int calcCount = 0;
             while (true)
