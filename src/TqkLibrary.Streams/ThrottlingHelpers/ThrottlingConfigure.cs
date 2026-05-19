@@ -48,7 +48,10 @@
                     _readBytes = 0;
                 }
 
-                count = Math.Min(count, Math.Max(0, Math.Min(ReadBytesPerTime - _readBytes, Balanced <= 0 ? UInt16.MaxValue : Balanced)));
+                // Guard against uint underflow when ReadBytesPerTime is reduced below _readBytes at runtime.
+                uint remaining = _readBytes >= ReadBytesPerTime ? 0 : ReadBytesPerTime - _readBytes;
+                uint balancedLimit = Balanced == 0 ? UInt16.MaxValue : Balanced;
+                count = Math.Min(count, Math.Min(remaining, balancedLimit));
                 _readBytes += count;
 
                 return count;
@@ -97,7 +100,10 @@
                     _writeBytes = 0;
                 }
 
-                count = Math.Min(count, Math.Max(0, Math.Min(WriteBytesPerTime - _writeBytes, Balanced <= 0 ? UInt16.MaxValue : Balanced)));
+                // Guard against uint underflow when WriteBytesPerTime is reduced below _writeBytes at runtime.
+                uint remaining = _writeBytes >= WriteBytesPerTime ? 0 : WriteBytesPerTime - _writeBytes;
+                uint balancedLimit = Balanced == 0 ? UInt16.MaxValue : Balanced;
+                count = Math.Min(count, Math.Min(remaining, balancedLimit));
                 _writeBytes += count;
 
                 return count;
