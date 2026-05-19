@@ -15,6 +15,11 @@
         [Obsolete]
         public override int Read(byte[] buffer, int offset, int count)
             => throw new NotSupportedException($"Use asynchronous method only");
+#if NET5_0_OR_GREATER
+        [Obsolete]
+        public override int Read(Span<byte> buffer)
+            => throw new NotSupportedException($"Use asynchronous method only");
+#endif
 
 
         public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
@@ -24,5 +29,10 @@
         [Obsolete]
         public override void Write(byte[] buffer, int offset, int count)
             => throw new NotSupportedException($"Use asynchronous method only");
+#if NET5_0_OR_GREATER
+        [Obsolete]
+        public override void Write(ReadOnlySpan<byte> buffer)
+            => throw new NotSupportedException($"Use asynchronous method only");
+#endif
     }
 }
