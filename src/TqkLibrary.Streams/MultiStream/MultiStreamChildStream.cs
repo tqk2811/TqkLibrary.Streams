@@ -128,8 +128,25 @@ namespace TqkLibrary.Streams
             base.Dispose(disposing);
             if (disposing)
             {
+                // Best-effort FIN (zero-length body) so the remote child can stop reading.
+                // We don't await it: Dispose is sync, and even if the send fails the remote
+                // will eventually observe EOF when the base stream closes.
+                _ = SendFinAsync();
                 _inbound.Writer.TryComplete();
                 _onDispose(this);
+            }
+        }
+
+        async Task SendFinAsync()
+        {
+            try
+            {
+                await _sendAsync(_id, ReadOnlyMemory<byte>.Empty, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Parent helper might already be disposed, or the base stream may be torn down.
+                // Either way the remote will reach EOF; nothing useful to do here.
             }
         }
     }

@@ -109,7 +109,10 @@ namespace TqkLibrary.Streams
                     {
                         if (bodyLength == 0)
                         {
-                            // Remote FIN for this child - signaled by completing inbound, fully wired in a later commit.
+                            // Remote FIN for this child: the remote half won't send more. Complete
+                            // the local inbound channel so ReadAsync returns 0 once drained. The
+                            // child stays registered because the local consumer may still own and
+                            // write to it.
                             child.CompleteInbound();
                         }
                         else
