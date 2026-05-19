@@ -8,13 +8,13 @@ namespace TqkLibrary.Streams
     public class ExchangeLimitStream : BaseInheritStream
     {
         /// <summary>
-        /// 0 mean unlimit
+        /// 0 means unlimited
         /// </summary>
-        public uint MaxBytesRead { get; set; } = uint.MaxValue;
+        public uint MaxBytesRead { get; set; } = 0;
         /// <summary>
-        /// 0 mean unlimit
+        /// 0 means unlimited
         /// </summary>
-        public uint MaxBytesWrite { get; set; } = uint.MaxValue;
+        public uint MaxBytesWrite { get; set; } = 0;
 
         public ExchangeLimitStream(Stream baseStream, bool disposeBaseStream = true) : base(baseStream, disposeBaseStream)
         {
