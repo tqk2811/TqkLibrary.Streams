@@ -14,6 +14,8 @@ namespace TqkLibrary.Streams
         readonly MultiStreamHelperOptions _options;
         readonly ConcurrentDictionary<TId, MultiStreamChildStream<TId>> _children = new();
         readonly SemaphoreSlim _writeLock = new(1, 1);
+        readonly CancellationTokenSource _readerCts = new();
+        readonly Task _readerLoop;
         int _disposed;
 
         public MultiStreamHelper(Stream baseStream, MultiStreamHelperOptions? options = null)
@@ -26,7 +28,15 @@ namespace TqkLibrary.Streams
                 throw new ArgumentException($"{nameof(MultiStreamHelperOptions.PerChildBufferCapacity)} must be > 0", nameof(options));
             if (_options.MaxBodySize < _options.PackageBodyMaxSize)
                 throw new ArgumentException($"{nameof(MultiStreamHelperOptions.MaxBodySize)} must be >= {nameof(MultiStreamHelperOptions.PackageBodyMaxSize)}", nameof(options));
+
+            _readerLoop = Task.Run(() => RunReaderLoopAsync(_readerCts.Token));
         }
+
+        /// <summary>
+        /// Completes when the reader loop exits - cleanly on base-stream EOF or on cancellation,
+        /// or faulted with the exception that stopped it (malformed frame, IO error, etc.).
+        /// </summary>
+        public Task Completion => _readerLoop;
 
         public MultiStreamChildStream<TId> CreateChildStream(TId id)
         {
@@ -74,14 +84,96 @@ namespace TqkLibrary.Streams
                 throw new ObjectDisposedException(nameof(MultiStreamHelper<TId>));
         }
 
+        async Task RunReaderLoopAsync(CancellationToken cancellationToken)
+        {
+            byte[] header = new byte[MultiStreamFrame<TId>.HeaderSize];
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    if (!await ReadExactlyAsync(_baseStream, header, header.Length, cancellationToken).ConfigureAwait(false))
+                        break; // clean EOF at packet boundary
+
+                    MultiStreamFrame<TId>.ReadHeader(header, out TId id, out uint bodyLength);
+                    if (bodyLength > _options.MaxBodySize)
+                        throw new InvalidDataException($"Packet for id '{id}' has body length {bodyLength} > MaxBodySize {_options.MaxBodySize}");
+
+                    byte[] body = bodyLength == 0 ? Array.Empty<byte>() : new byte[bodyLength];
+                    if (bodyLength > 0 &&
+                        !await ReadExactlyAsync(_baseStream, body, (int)bodyLength, cancellationToken).ConfigureAwait(false))
+                    {
+                        throw new EndOfStreamException("Base stream ended before packet body");
+                    }
+
+                    if (_children.TryGetValue(id, out var child))
+                    {
+                        if (bodyLength == 0)
+                        {
+                            // Remote FIN for this child - signaled by completing inbound, fully wired in a later commit.
+                            child.CompleteInbound();
+                        }
+                        else
+                        {
+                            await child.DeliverAsync(body, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    else if (!_options.DiscardUnknownPackets)
+                    {
+                        throw new InvalidOperationException(
+                            $"Received packet for unregistered id '{id}' and DiscardUnknownPackets=false");
+                    }
+                    // else: discard body silently
+                }
+                CompleteAllChildren(null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                CompleteAllChildren(null);
+            }
+            catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0)
+            {
+                CompleteAllChildren(null);
+            }
+            catch (Exception ex)
+            {
+                CompleteAllChildren(ex);
+                throw;
+            }
+        }
+
+        void CompleteAllChildren(Exception? error)
+        {
+            foreach (var child in _children.Values)
+                child.CompleteInbound(error);
+        }
+
+        static async ValueTask<bool> ReadExactlyAsync(Stream stream, byte[] buffer, int count, CancellationToken cancellationToken)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                int n = await stream.ReadAsync(buffer.AsMemory(total, count - total), cancellationToken).ConfigureAwait(false);
+                if (n == 0)
+                {
+                    if (total == 0) return false; // clean EOF before any byte
+                    throw new EndOfStreamException($"Base stream ended after {total}/{count} bytes");
+                }
+                total += n;
+            }
+            return true;
+        }
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-            foreach (var child in _children.Values)
-                child.CompleteInbound();
-            _children.Clear();
-            _writeLock.Dispose();
+            try { _readerCts.Cancel(); } catch { /* ignore */ }
             if (_options.DisposeBaseStream) _baseStream.Dispose();
+            // Disposing the base stream unblocks the reader loop with ObjectDisposedException,
+            // which the loop swallows because _disposed is set; it then completes children.
+            CompleteAllChildren(null);
+            _children.Clear();
+            _readerCts.Dispose();
+            _writeLock.Dispose();
         }
     }
 }
