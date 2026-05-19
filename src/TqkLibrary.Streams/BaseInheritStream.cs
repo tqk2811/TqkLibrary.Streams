@@ -14,7 +14,8 @@
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            if (_disposeBaseStream) _baseStream.Dispose();
+            // Only touch the managed _baseStream when called from Dispose(), not from a finalizer.
+            if (disposing && _disposeBaseStream) _baseStream.Dispose();
         }
 #if NET5_0_OR_GREATER
         public override async ValueTask DisposeAsync()
