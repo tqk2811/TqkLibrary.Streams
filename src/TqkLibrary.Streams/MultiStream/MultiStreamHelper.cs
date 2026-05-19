@@ -8,7 +8,7 @@ namespace TqkLibrary.Streams
     /// a simple framed protocol: <c>[TId][Length:uint32 LE][Body]</c>. A zero-length body is the FIN
     /// frame for that child. Async-only.
     /// </summary>
-    public sealed class MultiStreamHelper<TId> : IDisposable where TId : unmanaged
+    public sealed class MultiStreamHelper<TId> : IDisposable, IAsyncDisposable where TId : unmanaged
     {
         readonly Stream _baseStream;
         readonly MultiStreamHelperOptions _options;
@@ -169,10 +169,23 @@ namespace TqkLibrary.Streams
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-            try { _readerCts.Cancel(); } catch { /* ignore */ }
+            try { _readerCts.Cancel(); } catch { /* CTS already disposed */ }
             if (_options.DisposeBaseStream) _baseStream.Dispose();
-            // Disposing the base stream unblocks the reader loop with ObjectDisposedException,
-            // which the loop swallows because _disposed is set; it then completes children.
+            // Cancelling the CTS and disposing the base stream both unblock the reader loop;
+            // wait briefly for it to exit so children's CompleteInbound has actually fired.
+            try { _readerLoop.Wait(TimeSpan.FromSeconds(5)); } catch { /* fault swallowed - loop done */ }
+            CompleteAllChildren(null);
+            _children.Clear();
+            _readerCts.Dispose();
+            _writeLock.Dispose();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            try { _readerCts.Cancel(); } catch { }
+            if (_options.DisposeBaseStream) await _baseStream.DisposeAsync().ConfigureAwait(false);
+            try { await _readerLoop.ConfigureAwait(false); } catch { }
             CompleteAllChildren(null);
             _children.Clear();
             _readerCts.Dispose();
