@@ -110,5 +110,24 @@
                 return count;
             }
         }
+        public void UpdateRealWrite(int caculated, int realWrite)
+        {
+            if (caculated < 0) throw new InvalidOperationException($"{nameof(caculated)} must be greater or equal 0");
+            if (realWrite < 0) throw new InvalidOperationException($"{nameof(realWrite)} must be greater or equal 0");
+            UpdateRealWrite((uint)caculated, (uint)realWrite);
+        }
+        public void UpdateRealWrite(uint caculated, uint realWrite)
+        {
+            if (caculated < realWrite) throw new InvalidOperationException(realWrite + " must be less or equal " + caculated);
+            uint count = caculated - realWrite;
+            if (count > 0)
+            {
+                lock (_lock_write)
+                {
+                    if (count >= _writeBytes) _writeBytes = 0;
+                    else _writeBytes -= count;
+                }
+            }
+        }
     }
 }
