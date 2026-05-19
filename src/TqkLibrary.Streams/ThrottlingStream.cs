@@ -48,6 +48,28 @@ namespace TqkLibrary.Streams
         [Obsolete]
         public override int Read(byte[] buffer, int offset, int count)
             => throw new NotSupportedException();//mustbe delay, can't add -> so BeginRead/EndRead must exclude
+#if NET5_0_OR_GREATER
+        [Obsolete]
+        public override int Read(Span<byte> buffer)
+            => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (buffer.Length <= 0) return 0;
+
+            int calcCount;
+            while (true)
+            {
+                calcCount = Configure.CalcRead(buffer.Length);
+                if (calcCount == 0)
+                    await Task.Delay(Math.Max(MinThrottleDelayMs, (int)Math.Min(Configure.DelayStep, 1000)), cancellationToken);
+                else
+                    break;
+            }
+            int bytes_read = await _baseStream.ReadAsync(buffer.Slice(0, calcCount), cancellationToken);
+            Configure.UpdateRealRead(calcCount, bytes_read);
+            return bytes_read;
+        }
+#endif
 
 
 
@@ -79,5 +101,28 @@ namespace TqkLibrary.Streams
         [Obsolete]
         public override void Write(byte[] buffer, int offset, int count)
             => throw new NotSupportedException();//mustbe delay, can't add -> so BeginWrite/EndWrite must exclude
+#if NET5_0_OR_GREATER
+        [Obsolete]
+        public override void Write(ReadOnlySpan<byte> buffer)
+            => throw new NotSupportedException();
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int offset = 0;
+            int count = buffer.Length;
+            while (count > 0)
+            {
+                int stepCount = Configure.CalcWrite(count);
+                if (stepCount > 0)
+                {
+                    await _baseStream.WriteAsync(buffer.Slice(offset, stepCount), cancellationToken);
+
+                    offset += stepCount;
+                    count -= stepCount;
+                    if (count == 0) break;
+                }
+                await Task.Delay(Math.Max(MinThrottleDelayMs, (int)Math.Min(Configure.DelayStep, 1000)), cancellationToken);
+            }
+        }
+#endif
     }
 }
