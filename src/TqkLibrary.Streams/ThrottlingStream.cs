@@ -1,6 +1,9 @@
 ﻿using System;
 using TqkLibrary.Streams.ThrottlingHelpers;
 
+// CS0809: intentional - the [Obsolete] markers steer callers away from sync / BeginXxx overloads
+// that throttling cannot honor, even though Stream's originals are not obsolete.
+#pragma warning disable CS0809
 namespace TqkLibrary.Streams
 {
     public class ThrottlingStream : BaseInheritStream
@@ -126,3 +129,4 @@ namespace TqkLibrary.Streams
 #endif
     }
 }
+#pragma warning restore CS0809

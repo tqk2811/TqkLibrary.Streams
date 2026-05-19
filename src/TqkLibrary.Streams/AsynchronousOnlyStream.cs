@@ -1,4 +1,7 @@
-﻿namespace TqkLibrary.Streams
+﻿// CS0809: intentional - the [Obsolete] markers steer callers away from sync overloads
+// that this class deliberately disables, even though Stream's originals are not obsolete.
+#pragma warning disable CS0809
+namespace TqkLibrary.Streams
 {
     public class AsynchronousOnlyStream : BaseInheritStream
     {
@@ -36,3 +39,4 @@
 #endif
     }
 }
+#pragma warning restore CS0809
