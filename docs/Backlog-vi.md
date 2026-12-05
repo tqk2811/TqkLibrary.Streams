@@ -2,13 +2,6 @@
 
 Việc còn treo / nên làm. Mục `[Cao]` xếp đầu. Xử lý xong thì xoá mục trong cùng commit với bản sửa.
 
-### [Vừa] `CreateChildStream` với id trùng gửi FIN cho child đang sống
-
-- **Vấn đề**: khi `TryAdd` thất bại, code gọi `child.Dispose()` trên child mới; `Dispose` gửi FIN (body rỗng) cho cùng `id` qua base stream.
-- **Vị trí**: `src/TqkLibrary.Streams/MultiStream/MultiStreamHelper.cs:63-66`; `MultiStreamChildStream.cs:141`.
-- **Vì sao**: phía remote nhận FIN cho id đang dùng và kết thúc đọc child hợp lệ. Nên huỷ child tạm mà không gửi FIN.
-- **Ngày ghi**: 2026-11-30
-
 ### [Vừa] `BeginRead/BeginWrite` của `BaseInheritStream` chạy đồng bộ (sync-over-async)
 
 - **Vấn đề**: `ReadAsync/WriteAsync(byte[],...)` đã forward thẳng base stream (2026-12-06), nhưng `BeginRead/BeginWrite` vẫn không override nên đi `Stream` mặc định → gọi `Read/Write` đồng bộ của base stream trên thread pool.

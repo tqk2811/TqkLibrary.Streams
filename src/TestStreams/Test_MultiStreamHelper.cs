@@ -148,6 +148,23 @@ namespace TestStreams
         }
 
         [TestMethod]
+        public async Task Duplicate_Register_DoesNotSendFinForLiveChild()
+        {
+            var (sa, sb) = CreateDuplexPipePair();
+            await using var a = new MultiStreamHelper<byte>(sa);
+            await using var b = new MultiStreamHelper<byte>(sb);
+
+            using var childA = a.CreateChildStream(1);
+            using var childB = b.CreateChildStream(1);
+            Assert.ThrowsException<InvalidOperationException>(() => a.CreateChildStream(1));
+
+            byte[] payload = new byte[] { 1, 2, 3 };
+            await childA.WriteAsync(payload);
+            byte[] received = await ReadExactAsync(childB, payload.Length).WaitAsync(TestTimeout);
+            CollectionAssert.AreEqual(payload, received);
+        }
+
+        [TestMethod]
         public async Task ChildDispose_SendsFin_RemoteSeesEof()
         {
             var (sa, sb) = CreateDuplexPipePair();

@@ -63,6 +63,14 @@ namespace TqkLibrary.Streams
         internal void CompleteInbound(Exception? error = null)
             => _inbound.Writer.TryComplete(error);
 
+        // Marks the child disposed without sending FIN or notifying the helper. Used for a child
+        // that was never registered (duplicate id), whose FIN would hit the live child.
+        internal void Abandon()
+        {
+            Interlocked.Exchange(ref _disposed, 1);
+            _inbound.Writer.TryComplete();
+        }
+
         public override bool CanRead => true;
         public override bool CanWrite => Volatile.Read(ref _disposed) == 0;
         public override bool CanSeek => false;

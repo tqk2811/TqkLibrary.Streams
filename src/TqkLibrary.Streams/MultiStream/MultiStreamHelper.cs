@@ -62,7 +62,9 @@ namespace TqkLibrary.Streams
                 _options.PerChildBufferCapacity);
             if (!_children.TryAdd(id, child))
             {
-                child.Dispose();
+                // Discard the unregistered child without sending FIN: the FIN would carry the same
+                // id and make the remote peer end the live child already registered under it.
+                child.Abandon();
                 throw new InvalidOperationException($"A child stream is already registered for id '{id}'.");
             }
             return child;
