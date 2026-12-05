@@ -76,6 +76,26 @@ namespace TestStreams
         }
 
         [TestMethod]
+        public async Task TestAsync_ByteArrayRead_CountsOnce()
+        {
+            byte[] source = new byte[300];
+            Random.Shared.NextBytes(source);
+            using MemoryStream memoryStream = new(source);
+            ExchangeLimitStream exchangeLimitStream = new(memoryStream);
+            exchangeLimitStream.MaxBytesRead = 100;
+
+            byte[] buffer = new byte[30];
+            int total = 0;
+            while (true)
+            {
+                int n = await exchangeLimitStream.ReadAsync(buffer, 0, buffer.Length, CancellationToken.None);
+                if (n == 0) break;
+                total += n;
+            }
+            Assert.AreEqual(100, total);
+        }
+
+        [TestMethod]
         public async Task TestAsync_WriteOverQuota_Throws()
         {
             using MemoryStream memoryStream = new();

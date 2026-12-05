@@ -48,6 +48,11 @@
         //    => _baseStream.EndRead(asyncResult);
         public override int Read(byte[] buffer, int offset, int count)
             => _baseStream.Read(buffer, offset, count);
+        // Forward the byte[] async overload directly; the Stream default would route through
+        // BeginRead -> Read(byte[]) of the derived class (double-processing in subclasses that
+        // intercept both Read and ReadAsync, and sync-over-async on the base stream).
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => _baseStream.ReadAsync(buffer, offset, count, cancellationToken);
 #if NET5_0_OR_GREATER
         // Forward Span overload directly to avoid the default array-allocating fallback.
         // Derived classes that need to intercept reads must override this overload too.
@@ -66,6 +71,8 @@
         //    => _baseStream.EndWrite(asyncResult);
         public override void Write(byte[] buffer, int offset, int count)
             => _baseStream.Write(buffer, offset, count);
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => _baseStream.WriteAsync(buffer, offset, count, cancellationToken);
 #if NET5_0_OR_GREATER
         public override void Write(ReadOnlySpan<byte> buffer)
             => _baseStream.Write(buffer);
