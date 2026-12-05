@@ -29,5 +29,41 @@ namespace TestStreams
             Assert.AreEqual(buffer.Length, bytes_read);
             Assert.IsTrue(buffer.SequenceEqual(buffer2));
         }
+
+        [TestMethod]
+        public void Dispose_DisposeBaseStreamFalse_KeepsBaseOpen()
+        {
+            using MemoryStream memoryStream = new();
+            BaseInheritStream wrapper = new(memoryStream, disposeBaseStream: false);
+            wrapper.Dispose();
+            Assert.IsTrue(memoryStream.CanRead);
+        }
+
+        [TestMethod]
+        public void Close_DisposeBaseStreamFalse_KeepsBaseOpen()
+        {
+            using MemoryStream memoryStream = new();
+            BaseInheritStream wrapper = new(memoryStream, disposeBaseStream: false);
+            wrapper.Close();
+            Assert.IsTrue(memoryStream.CanRead);
+        }
+
+        [TestMethod]
+        public async Task DisposeAsync_DisposeBaseStreamFalse_KeepsBaseOpen()
+        {
+            using MemoryStream memoryStream = new();
+            BaseInheritStream wrapper = new(memoryStream, disposeBaseStream: false);
+            await wrapper.DisposeAsync();
+            Assert.IsTrue(memoryStream.CanRead);
+        }
+
+        [TestMethod]
+        public void Dispose_DisposeBaseStreamTrue_ClosesBase()
+        {
+            MemoryStream memoryStream = new();
+            BaseInheritStream wrapper = new(memoryStream, disposeBaseStream: true);
+            wrapper.Dispose();
+            Assert.IsFalse(memoryStream.CanRead);
+        }
     }
 }

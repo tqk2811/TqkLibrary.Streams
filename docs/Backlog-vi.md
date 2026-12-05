@@ -2,13 +2,6 @@
 
 Việc còn treo / nên làm. Mục `[Cao]` xếp đầu. Xử lý xong thì xoá mục trong cùng commit với bản sửa.
 
-### [Cao] `BaseInheritStream.Close()` luôn đóng base stream, bỏ qua `disposeBaseStream = false`
-
-- **Vấn đề**: `Close()` được override thành `_baseStream.Close()`. `Stream.Dispose()` gọi `Close()`, nên mọi `using`/`Dispose()`/`DisposeAsync()` trên wrapper đều đóng base stream dù tạo với `disposeBaseStream: false`; đồng thời `base.Close()` không được gọi nên `Dispose(bool)` của wrapper (và của lớp con) không chạy qua đường `Close()`.
-- **Vị trí**: `src/TqkLibrary.Streams/BaseInheritStream.cs:39` (liên quan `Dispose(bool)` dòng 14-19, `DisposeAsync` dòng 21-25).
-- **Vì sao**: phá hợp đồng sở hữu `IDisposable`; người gọi giữ base stream (vd socket/NetworkStream dùng chung) bị đóng ngoài ý muốn. Áp cho mọi lớp con (`ThrottlingStream`, `ExchangeLimitStream`, `AsynchronousOnlyStream`). Chưa có test cho `disposeBaseStream = false`.
-- **Ngày ghi**: 2026-11-30
-
 ### [Cao] `ExchangeLimitStream.ReadAsync(byte[], ...)` đếm byte đọc hai lần
 
 - **Vấn đề**: `ReadAsync(byte[],int,int,CT)` gọi `base.ReadAsync(...)`; `BaseInheritStream` không override overload này nên rơi về `Stream.ReadAsync` → `BeginRead` → `Read(byte[],...)` đã override, nơi `_CalcRead`/`_UpdateRead` chạy lần nữa. Sau khi trả về, `_UpdateRead(byte_read)` lại cộng thêm lần hai.

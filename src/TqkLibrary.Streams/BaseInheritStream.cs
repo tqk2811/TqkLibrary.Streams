@@ -36,7 +36,8 @@
         public override Task FlushAsync(CancellationToken cancellationToken) => _baseStream.FlushAsync(cancellationToken);
         public override long Seek(long offset, SeekOrigin origin) => _baseStream.Seek(offset, origin);
         public override void SetLength(long value) => _baseStream.SetLength(value);
-        public override void Close() => _baseStream.Close();
+        // Close() is intentionally not overridden: Stream.Close() calls Dispose(true), which
+        // closes _baseStream only when disposeBaseStream is true.
 
 
         //ReadAsync -> BeginRead / EndRead -> Read
