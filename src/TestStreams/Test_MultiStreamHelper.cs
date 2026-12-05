@@ -165,6 +165,18 @@ namespace TestStreams
         }
 
         [TestMethod]
+        public async Task Unregister_CompletesChildInbound()
+        {
+            var (sa, _) = CreateDuplexPipePair();
+            await using var a = new MultiStreamHelper<byte>(sa);
+            using var child = a.CreateChildStream(3);
+
+            Assert.IsTrue(a.Unregister(3));
+            int n = await child.ReadAsync(new byte[10]).AsTask().WaitAsync(TestTimeout);
+            Assert.AreEqual(0, n);
+        }
+
+        [TestMethod]
         public async Task ChildDispose_SendsFin_RemoteSeesEof()
         {
             var (sa, sb) = CreateDuplexPipePair();

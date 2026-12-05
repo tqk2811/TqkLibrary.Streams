@@ -72,10 +72,17 @@ namespace TqkLibrary.Streams
 
         /// <summary>
         /// Removes the child for <paramref name="id"/> from the registry without disposing it.
-        /// Prefer disposing the child directly so the FIN frame is sent to the peer.
+        /// The child's inbound side is completed (its reads return 0 once buffered data is drained)
+        /// because no further packets can be routed to it. No FIN is sent; prefer disposing the
+        /// child directly so the FIN frame is sent to the peer.
         /// </summary>
         /// <returns>true if a child was removed; false if no child was registered for the id.</returns>
-        public bool Unregister(TId id) => _children.TryRemove(id, out _);
+        public bool Unregister(TId id)
+        {
+            if (!_children.TryRemove(id, out var child)) return false;
+            child.CompleteInbound();
+            return true;
+        }
 
         void OnChildDisposed(MultiStreamChildStream<TId> child)
             => _children.TryRemove(new KeyValuePair<TId, MultiStreamChildStream<TId>>(child.Id, child));
