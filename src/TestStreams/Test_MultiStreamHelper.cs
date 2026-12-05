@@ -210,6 +210,34 @@ namespace TestStreams
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(
                 () => b.Completion.WaitAsync(TestTimeout));
         }
+
+        [TestMethod]
+        public async Task ChildDisposedWhileReaderBlocked_OtherChildrenKeepWorking()
+        {
+            var (sa, sb) = CreateDuplexPipePair();
+            var options = new MultiStreamHelperOptions { PackageBodyMaxSize = 16, PerChildBufferCapacity = 16 };
+            await using var a = new MultiStreamHelper<byte>(sa, options);
+            await using var b = new MultiStreamHelper<byte>(sb, options);
+
+            using var childA1 = a.CreateChildStream(1);
+            using var childA2 = a.CreateChildStream(2);
+            var childB1 = b.CreateChildStream(1);
+            using var childB2 = b.CreateChildStream(2);
+
+            // Inbound capacity of childB1 is one packet and nobody reads it, so B's reader loop
+            // blocks on backpressure while delivering the extra packets.
+            for (int i = 0; i < 3; i++)
+                await childA1.WriteAsync(new byte[16]);
+            await Task.Delay(200);
+
+            childB1.Dispose();
+
+            byte[] payload = new byte[] { 7, 8, 9 };
+            await childA2.WriteAsync(payload);
+            byte[] received = await ReadExactAsync(childB2, payload.Length).WaitAsync(TestTimeout);
+            CollectionAssert.AreEqual(payload, received);
+            Assert.IsFalse(b.Completion.IsCompleted);
+        }
     }
 }
 #endif

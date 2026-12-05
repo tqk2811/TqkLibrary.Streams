@@ -2,13 +2,6 @@
 
 Việc còn treo / nên làm. Mục `[Cao]` xếp đầu. Xử lý xong thì xoá mục trong cùng commit với bản sửa.
 
-### [Cao] Child stream bị dispose khi reader loop đang giao gói làm sập toàn bộ `MultiStreamHelper`
-
-- **Vấn đề**: reader loop lấy child bằng `TryGetValue` rồi `await child.DeliverAsync(...)` (`Channel.Writer.WriteAsync`). Nếu child bị `Dispose()` (gọi `_inbound.Writer.TryComplete()`) trong lúc đó — nhất là khi channel đầy và reader loop đang chờ backpressure — `WriteAsync` ném `ChannelClosedException`, rơi vào `catch (Exception ex)` → `CompleteAllChildren(ex)` và loop kết thúc.
-- **Vị trí**: `src/TqkLibrary.Streams/MultiStream/MultiStreamHelper.cs:126-139`, `:158-162`; `src/TqkLibrary.Streams/MultiStream/MultiStreamChildStream.cs:48-49`, `:128-145`.
-- **Vì sao**: một consumer đóng child sớm (không đọc hết) làm hỏng mọi child khác trên cùng base stream. Nên bắt `ChannelClosedException` riêng cho từng child và bỏ gói.
-- **Ngày ghi**: 2026-11-30
-
 ### [Vừa] `CreateChildStream` với id trùng gửi FIN cho child đang sống
 
 - **Vấn đề**: khi `TryAdd` thất bại, code gọi `child.Dispose()` trên child mới; `Dispose` gửi FIN (body rỗng) cho cùng `id` qua base stream.

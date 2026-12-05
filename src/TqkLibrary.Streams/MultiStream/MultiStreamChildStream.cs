@@ -45,8 +45,19 @@ namespace TqkLibrary.Streams
 
         // Called by the reader loop to push a packet body to this child. Awaits if the bounded
         // channel is full (backpressure - stalls the reader loop, which stalls all children).
-        internal ValueTask DeliverAsync(byte[] body, CancellationToken cancellationToken)
-            => _inbound.Writer.WriteAsync(body, cancellationToken);
+        // If the inbound channel was completed (child disposed locally, or remote FIN already
+        // received) the packet is dropped so one closed child cannot stop the shared reader loop.
+        internal async ValueTask DeliverAsync(byte[] body, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _inbound.Writer.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ChannelClosedException)
+            {
+                // drop packet for this child only
+            }
+        }
 
         // Called on remote FIN, baseStream EOF, or fatal reader-loop error.
         internal void CompleteInbound(Exception? error = null)
