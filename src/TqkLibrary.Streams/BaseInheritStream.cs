@@ -40,12 +40,13 @@
         // closes _baseStream only when disposeBaseStream is true.
 
 
-        //ReadAsync -> BeginRead / EndRead -> Read
-
-        //public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
-        //    => _baseStream.BeginRead(buffer, offset, count, callback, state);
-        //public override int EndRead(IAsyncResult asyncResult)
-        //    => _baseStream.EndRead(asyncResult);
+        // APM is implemented on top of the (virtual) byte[] ReadAsync/WriteAsync instead of the
+        // Stream default (which runs the synchronous Read/Write on a thread-pool thread), so it
+        // stays truly asynchronous and still goes through subclass overrides of ReadAsync/WriteAsync.
+        public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
+            => BeginApm(ReadAsync(buffer, offset, count, CancellationToken.None), callback, state);
+        public override int EndRead(IAsyncResult asyncResult)
+            => EndApm<int>(asyncResult);
         public override int Read(byte[] buffer, int offset, int count)
             => _baseStream.Read(buffer, offset, count);
         // Forward the byte[] async overload directly; the Stream default would route through
@@ -65,10 +66,15 @@
 
 
 
-        //public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
-        //    => _baseStream.BeginWrite(buffer, offset, count, callback, state);
-        //public override void EndWrite(IAsyncResult asyncResult)
-        //    => _baseStream.EndWrite(asyncResult);
+        public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
+            => BeginApm(WriteAsyncAsBool(buffer, offset, count), callback, state);
+        public override void EndWrite(IAsyncResult asyncResult)
+            => EndApm<bool>(asyncResult);
+        async Task<bool> WriteAsyncAsBool(byte[] buffer, int offset, int count)
+        {
+            await WriteAsync(buffer, offset, count, CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
         public override void Write(byte[] buffer, int offset, int count)
             => _baseStream.Write(buffer, offset, count);
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
@@ -79,5 +85,24 @@
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
             => _baseStream.WriteAsync(buffer, cancellationToken);
 #endif
+
+        static IAsyncResult BeginApm<T>(Task<T> task, AsyncCallback? callback, object? state)
+        {
+            var tcs = new TaskCompletionSource<T>(state);
+            task.ContinueWith(t =>
+            {
+                if (t.IsFaulted) tcs.TrySetException(t.Exception!.InnerExceptions);
+                else if (t.IsCanceled) tcs.TrySetCanceled();
+                else tcs.TrySetResult(t.Result);
+                callback?.Invoke(tcs.Task);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return tcs.Task;
+        }
+        static T EndApm<T>(IAsyncResult asyncResult)
+        {
+            if (asyncResult is not Task<T> task)
+                throw new ArgumentException("IAsyncResult was not returned by this stream's Begin method.", nameof(asyncResult));
+            return task.GetAwaiter().GetResult();
+        }
     }
 }
