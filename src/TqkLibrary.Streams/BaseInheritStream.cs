@@ -5,6 +5,11 @@
     {
         protected readonly Stream _baseStream;
         readonly bool _disposeBaseStream;
+#if NET5_0_OR_GREATER
+        bool _disposingAsync;
+#else
+        const bool _disposingAsync = false;
+#endif
 
         public BaseInheritStream(Stream baseStream, bool disposeBaseStream = true)
         {
@@ -15,13 +20,17 @@
         {
             base.Dispose(disposing);
             // Only touch the managed _baseStream when called from Dispose(), not from a finalizer.
-            if (disposing && _disposeBaseStream) _baseStream.Dispose();
+            // During DisposeAsync the base stream is disposed asynchronously there instead.
+            if (disposing && _disposeBaseStream && !_disposingAsync) _baseStream.Dispose();
         }
 #if NET5_0_OR_GREATER
         public override async ValueTask DisposeAsync()
         {
-            await base.DisposeAsync();
-            if (_disposeBaseStream) await _baseStream.DisposeAsync();
+            // Stream.DisposeAsync calls Dispose() synchronously; without the flag the base stream
+            // would be disposed (and flushed) synchronously before its DisposeAsync ever ran.
+            _disposingAsync = true;
+            await base.DisposeAsync().ConfigureAwait(false);
+            if (_disposeBaseStream) await _baseStream.DisposeAsync().ConfigureAwait(false);
         }
 #endif
         public override bool CanRead => _baseStream.CanRead;

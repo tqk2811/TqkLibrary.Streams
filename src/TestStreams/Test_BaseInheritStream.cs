@@ -109,5 +109,31 @@ namespace TestStreams
             IAsyncResult ar = limit.BeginRead(read, 0, read.Length, null, null);
             Assert.AreEqual(3, limit.EndRead(ar));
         }
+
+        sealed class DisposeTrackingStream : MemoryStream
+        {
+            public bool SyncDisposeCalled;
+            public bool AsyncDisposeCalled;
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && !AsyncDisposeCalled) SyncDisposeCalled = true;
+                base.Dispose(disposing);
+            }
+            public override ValueTask DisposeAsync()
+            {
+                AsyncDisposeCalled = true;
+                return base.DisposeAsync();
+            }
+        }
+
+        [TestMethod]
+        public async Task DisposeAsync_DisposesBaseStreamAsynchronouslyOnly()
+        {
+            DisposeTrackingStream inner = new();
+            BaseInheritStream wrapper = new(inner, disposeBaseStream: true);
+            await wrapper.DisposeAsync();
+            Assert.IsTrue(inner.AsyncDisposeCalled);
+            Assert.IsFalse(inner.SyncDisposeCalled);
+        }
     }
 }
